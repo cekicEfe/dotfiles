@@ -24,5 +24,18 @@ Item {
 		    color: "#50ffffff"
 		    font.pointSize: 14
 	    }
+
+        Text {
+		    text: "Dew it, Dew it, Dew it, Dew it, Dew it, Dew it, Dew it"
+		    color: "#50ffffff"
+		    font.pointSize: 8
+	    }
+
+        Text {
+		    text: "This is a test message"
+		    color: "#50ffffff"
+		    font.pointSize: 6
+	    }
+        
     }    
 }

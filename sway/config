@@ -51,12 +51,14 @@ exec qs
 #
 # Example configuration:
 #
-#   input type:touchpad {
-#       dwt enabled
-#       tap enabled
-#       natural_scroll enabled
-#       middle_emulation enabled
-#   }
+    
+input type:touchpad {
+    dwt enabled
+    tap enabled
+    natural_scroll enabled
+    middle_emulation enabled
+}
+    
 #
 #   input type:keyboard {
 #       xkb_layout "eu"
@@ -73,6 +75,9 @@ input * {
 #
 # Basics:
 #
+
+    bindsym Control+plus exec python3 /home/laplace/Applications/DCSS/dcss-zoomer.py
+    
     # Start a terminal
     bindsym $mod+Return exec $term
 
@@ -263,11 +268,15 @@ client.background       $base
 
 # Borders
 blur enable    
-shadows enable    
-#corner_radius 10    
+shadows enable
+shadow_blur_radius 10
+corner_radius 10    
 default_border pixel 2
 default_floating_border pixel 2
 gaps inner 6
 gaps outer 3    
-    
+
+# window rulez
+focus_on_window_activation none        
+        
 include /etc/sway/config.d/*

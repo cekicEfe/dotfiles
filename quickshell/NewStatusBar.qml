@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Quickshell.I3
 
 
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 import Quickshell.Services.SystemTray
 import Quickshell.Io
@@ -93,6 +94,25 @@ Scope {
         }
     }
 
+    property real pendingBrightness: -1
+
+    function setBrightness(frac) {
+        pendingBrightness = Math.max(0.01, Math.min(1, frac)); // never go fully black
+        if (!brightnessThrottle.running) brightnessThrottle.start();
+    }
+
+    Timer {
+        id: brightnessThrottle
+        interval: 40
+        onTriggered: {
+            if (root.pendingBrightness < 0) return;
+            if (brightnessSetProc.running) { brightnessThrottle.start(); return; }
+            brightnessSetProc.command = ["brightnessctl", "set", Math.round(root.pendingBrightness * 100) + "%"];
+            root.pendingBrightness = -1;
+            brightnessSetProc.running = true;
+        }
+    }
+    
     Variants {
         model: Quickshell.screens
 
@@ -118,14 +138,15 @@ Scope {
                 right: true
             }
 
-            margins {
-                top: -5
-                bottom: 5
-                left: 20
-                right: 20
-            }
+            //          margins {
+            //              top: -5
+            //              bottom: 5
+            //              left: 20
+            //              right: 20
+            //          }
             
             implicitHeight: 32
+            
             color: root.theme.bgBase
 
             Item {
@@ -139,50 +160,6 @@ Scope {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
-
-                    // Time
-                    Rectangle {
-                        height: 24
-                        width: timeSection.width + 16
-                        radius: 12
-                        color: root.theme.bgSurface
-
-                        Row {
-                            id: timeSection
-                            anchors.centerIn: parent
-                            spacing: 8
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Qt.formatDateTime(clock.date, "hh:mm ap")
-                                color: root.theme.textPrimary
-                                font.pixelSize: 12
-                                font.family: root.font
-                            }
-
-                        }
-                    }
-
-                    Rectangle {
-                        height: 24
-                        width: dateSection.width + 16
-                        radius: 12
-                        color: root.theme.bgSurface
-                        
-                        Row {
-                            id: dateSection
-                            anchors.centerIn: parent
-                            spacing: 8
-                            
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Qt.formatDateTime(clock.date, "dd MM yyyy")
-                                color: root.theme.textSecondary
-                                font.pixelSize: 12
-                                font.family: root.font
-                            }
-                        }
-                    }
 
                     // Workspaces
                     Row {
@@ -323,6 +300,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
 
+                    
                     // Volume
                     Rectangle {
                         id: volPill
@@ -489,14 +467,60 @@ Scope {
                     }
 
                     // Brightness
+                    //                    Rectangle {
+                    //                        height: 24
+                    //                        width: brightContent.width + 12
+                    //                        radius: 12
+                    //                        color: root.theme.bgSurface
+                    //                        visible: brightnessFile.path !== ""
+                    //
+                    //                        Accessible.role: Accessible.StaticText
+                    //                        Accessible.name: "Brightness: " + Math.round(root.brightnessValue * 100) + "%"
+                    //
+                    //                        Row {
+                    //                            id: brightContent
+                    //                            anchors.centerIn: parent
+                    //                            spacing: 6
+                    //
+                    //                            Text {
+                    //                                anchors.verticalCenter: parent.verticalCenter
+                    //                                text: "󰃠"
+                    //                                color: root.theme.accentOrange
+                    //                                font.pixelSize: 14
+                    //                                font.family: root.font
+                    //                            }
+                    //
+                    //                            Text {
+                    //                                anchors.verticalCenter: parent.verticalCenter
+                    //                                text: Math.round(root.brightnessValue * 100) + "%"
+                    //                                color: root.theme.textPrimary
+                    //                                font.pixelSize: 11
+                    //                                font.family: root.font
+                    //                            }
+                    //                        }
+                    //
+                    //                        MouseArea {
+                    //                            anchors.fill: parent
+                    //                            cursorShape: Qt.PointingHandCursor
+                    //                            onWheel: (wheel) => {
+                    //                                brightnessSetProc.command = wheel.angleDelta.y > 0
+                    //                                    ? ["brightnessctl", "set", "5%+"]
+                    //                                    : ["brightnessctl", "set", "5%-"];
+                    //                                brightnessSetProc.running = true;
+                    //                            }
+                    //                        }
+                    //                    }
+
+                    // Brightness
                     Rectangle {
+                        id: brightPill
                         height: 24
                         width: brightContent.width + 12
                         radius: 12
                         color: root.theme.bgSurface
                         visible: brightnessFile.path !== ""
 
-                        Accessible.role: Accessible.StaticText
+                        Accessible.role: Accessible.Button
                         Accessible.name: "Brightness: " + Math.round(root.brightnessValue * 100) + "%"
 
                         Row {
@@ -522,17 +546,171 @@ Scope {
                         }
 
                         MouseArea {
+                            id: brightMouse
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            onClicked: brightPopup.visible = !brightPopup.visible
                             onWheel: (wheel) => {
-                                brightnessSetProc.command = wheel.angleDelta.y > 0
-                                    ? ["brightnessctl", "set", "5%+"]
-                                    : ["brightnessctl", "set", "5%-"];
-                                brightnessSetProc.running = true;
+                                root.setBrightness(root.brightnessValue + (wheel.angleDelta.y > 0 ? 0.05 : -0.05));
+                            }
+                        }
+
+                        // Brightness mixer popup (opens upward, bar is at the bottom)
+                        PopupWindow {
+                            id: brightPopup
+                            visible: false
+                            color: "transparent"
+
+                            anchor.window: rootPanel
+                            anchor.edges: Edges.Top | Edges.Right
+                            anchor.gravity: Edges.Top | Edges.Left
+                            anchor.adjustment: PopupAdjustment.Slide
+                            anchor.onAnchoring: {
+                                anchor.rect = rootPanel.contentItem.mapFromItem(
+                                    brightPill, 0, -6, brightPill.width, brightPill.height);
+                            }
+
+                            implicitWidth: brightBox.implicitWidth
+                            implicitHeight: brightBox.implicitHeight
+
+                            Timer {
+                                interval: 600
+                                running: brightPopup.visible && !brightMouse.containsMouse && !brightHover.hovered
+                                onTriggered: brightPopup.visible = false
+                            }
+
+                            Rectangle {
+                                id: brightBox
+                                anchors.fill: parent
+                                implicitWidth: brightCol.implicitWidth + 24
+                                implicitHeight: brightCol.implicitHeight + 24
+                                radius: 12
+                                color: root.theme.bgBase
+                                border.color: root.theme.bgSurface
+                                border.width: 2
+
+                                HoverHandler { id: brightHover }
+
+                                ColumnLayout {
+                                    id: brightCol
+                                    anchors.centerIn: parent
+                                    spacing: 10
+
+                                    // Slider row
+                                    RowLayout {
+                                        spacing: 8
+
+                                        Text {
+                                            text: "󰃠"
+                                            color: root.theme.accentOrange
+                                            font.pixelSize: 14
+                                            font.family: root.font
+                                        }
+
+                                        Item {
+                                            id: brightSlider
+                                            Layout.preferredWidth: 180
+                                            Layout.preferredHeight: 20
+
+                                            property bool dragging: false
+                                            property real dragValue: 0
+                                            readonly property real shown: dragging ? dragValue : root.brightnessValue
+
+                                            // Track
+                                            Rectangle {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width
+                                                height: 6
+                                                radius: 3
+                                                color: root.theme.bgSurface
+
+                                                // Fill
+                                                Rectangle {
+                                                    width: parent.width * brightSlider.shown
+                                                    height: parent.height
+                                                    radius: 3
+                                                    color: root.theme.accentOrange
+                                                }
+                                            }
+
+                                            // Handle
+                                            Rectangle {
+                                                width: 14
+                                                height: 14
+                                                radius: 7
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                x: (parent.width - width) * brightSlider.shown
+                                                color: root.theme.textPrimary
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+
+                                                function update(mx) {
+                                                    const v = Math.max(0.01, Math.min(1, mx / width));
+                                                    brightSlider.dragValue = v;
+                                                    root.setBrightness(v);
+                                                }
+
+                                                onPressed: (m) => { brightSlider.dragging = true; update(m.x); }
+                                                onPositionChanged: (m) => { if (pressed) update(m.x); }
+                                                onReleased: brightSlider.dragging = false
+                                                onWheel: (wheel) => {
+                                                    root.setBrightness(root.brightnessValue + (wheel.angleDelta.y > 0 ? 0.05 : -0.05));
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: Math.round(brightSlider.shown * 100) + "%"
+                                            color: root.theme.textPrimary
+                                            font.pixelSize: 11
+                                            font.family: root.font
+                                            Layout.preferredWidth: 32
+                                            horizontalAlignment: Text.AlignRight
+                                        }
+                                    }
+
+                                    // Presets
+                                    RowLayout {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: [0.25, 0.5, 0.75, 1.0]
+
+                                            Rectangle {
+                                                required property real modelData
+                                                width: 40
+                                                height: 20
+                                                radius: 10
+                                                color: Math.abs(root.brightnessValue - modelData) < 0.03
+                                                    ? root.theme.accentOrange : root.theme.bgSurface
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: Math.round(parent.modelData * 100) + "%"
+                                                    color: Math.abs(root.brightnessValue - parent.modelData) < 0.03
+                                                        ? root.theme.bgBase : root.theme.textPrimary
+                                                    font.pixelSize: 10
+                                                    font.family: root.font
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.setBrightness(parent.modelData)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-
+                    
                     // System Info
                     Row {
                         id: sysInfo
@@ -608,7 +786,97 @@ Scope {
                                 }
                             }
                         }
+                        
+                        // Battery
+                        Rectangle {
+                            id: batteryPill
+                            height: 24
+                            width: batteryContent.width + 12
+                            radius: 12
+                            color: root.theme.bgSurface
+
+                            readonly property var dev: UPower.displayDevice
+                            readonly property int level: Math.round(dev.percentage * 100)   // percentage is 0–1
+                            readonly property bool charging: dev.state === UPowerDeviceState.Charging
+                                || dev.state === UPowerDeviceState.FullyCharged
+                            readonly property var icons: ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+                            
+
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: "Battery: " + level + "%" + (SystemInfo.batteryCharging ? ", charging" : "")
+
+                            Row {
+                                id: batteryContent
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: SystemInfo.batteryCharging
+                                        ? "󰂄"
+                                        : batteryPill.icons[Math.max(0, Math.min(10, Math.floor(batteryPill.level / 10)))]
+                                    color: sysInfo.batteryColor
+                                    font.pixelSize: 14
+                                    font.family: root.font
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: batteryPill.level + "%"
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 11
+                                    font.family: root.font
+                                }
+                            }
+                        }
                     }
+
+                    // Time
+                    Rectangle {
+                        height: 24
+                        width: timeSection.width + 16
+                        radius: 12
+                        color: root.theme.bgSurface
+
+                        Row {
+                            id: timeSection
+                            anchors.centerIn: parent
+                            spacing: 8
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Qt.formatDateTime(clock.date, "hh:mm ap")
+                                color: root.theme.textPrimary
+                                font.pixelSize: 12
+                                font.family: root.font
+                            }
+
+                        }
+                    }
+
+                    // Date
+                    Rectangle {
+                        height: 24
+                        width: dateSection.width + 16
+                        radius: 12
+                        color: root.theme.bgSurface
+                        
+                        Row {
+                            id: dateSection
+                            anchors.centerIn: parent
+                            spacing: 8
+                            
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Qt.formatDateTime(clock.date, "dd MM yyyy")
+                                color: root.theme.textSecondary
+                                font.pixelSize: 12
+                                font.family: root.font
+                            }
+                        }
+                    }
+
+                    
                 }
             }
         }
