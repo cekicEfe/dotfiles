@@ -1,5 +1,6 @@
 /*
-!.gitignore    
+!.gitignore
+!starship.toml    
 !sway/
 !quickshell/
 !alacritty/
