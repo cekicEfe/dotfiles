@@ -75,8 +75,6 @@ input * {
 #
 # Basics:
 #
-
-    bindsym Control+plus exec python3 /home/laplace/Applications/DCSS/dcss-zoomer.py
     
     # Start a terminal
     bindsym $mod+Return exec $term
@@ -178,6 +176,7 @@ input * {
 
     # Move focus to the parent container
     bindsym $mod+a focus parent
+    bindsym $mod+c focus child 
 #
 # Scratchpad:
 #
