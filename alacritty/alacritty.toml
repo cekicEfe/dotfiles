@@ -1,2 +1,19 @@
 [general]
 import = ["~/.config/alacritty/themes/catppucin-mocha.toml"]
+
+[window]
+option_as_alt = "Both"
+
+# Ensures Alacritty passes Alt + 1..9 directly to ranger
+[keyboard]
+bindings = [
+  { key = "Key1", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key2", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key3", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key4", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key5", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key6", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key7", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key8", mods = "Alt", action = "ReceiveChar" },
+  { key = "Key9", mods = "Alt", action = "ReceiveChar" },
+]
